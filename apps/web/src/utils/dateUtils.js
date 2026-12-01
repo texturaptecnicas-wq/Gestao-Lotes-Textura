@@ -42,10 +42,28 @@ export function formatDisplay(iso) {
 }
 
 /**
- * Returns the first day (YYYY-MM-01) of the month containing the given date,
- * defaulting to today. Used to scope monthly cleanup of old programações.
+ * A empresa não trabalha sábado nem domingo.
+ * True quando a data YYYY-MM-DD cai num fim de semana (calculado em UTC, sem
+ * depender do fuso do aparelho).
  */
-export function firstDayOfMonthISO(iso = todayISO()) {
-  const [y, m] = iso.split('-').map(Number);
-  return `${y}-${String(m).padStart(2, '0')}-01`;
+export function isWeekend(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return day === 0 || day === 6;
+}
+
+/**
+ * Anda N dias úteis (segunda a sexta) a partir da data, pulando sábado e
+ * domingo. Ex.: sexta + 1 = segunda; segunda - 1 = sexta.
+ * Feriados não são considerados.
+ */
+export function shiftBusinessDays(iso, days) {
+  const step = days < 0 ? -1 : 1;
+  let remaining = Math.abs(days);
+  let current = iso;
+  while (remaining > 0) {
+    current = shiftDate(current, step);
+    if (!isWeekend(current)) remaining -= 1;
+  }
+  return current;
 }

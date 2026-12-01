@@ -7,7 +7,7 @@ import {
 import { Document, Packer, Paragraph, TextRun, AlignmentType, ShadingType, WidthType, BorderStyle, Table, TableRow, TableCell } from 'docx';
 import { supabase } from '@/lib/customSupabaseClient';
 import { toast } from '@/components/ui/use-toast';
-import { todayISO, shiftDate, formatDisplay } from '@/utils/dateUtils';
+import { todayISO, shiftBusinessDays, formatDisplay } from '@/utils/dateUtils';
 import ProgramacaoCardsModal from '@/components/ProgramacaoCardsModal';
 import { colorKey, findMatchingColor, isSameColor, uniqueColors } from '@/utils/colorNormalization';
 
@@ -221,7 +221,8 @@ const ProgramacaoModule = ({ lotes, onPaintLote, onRemoveFromProgramacao, now, u
   // Repete o cliente (todos os lotes do grupo) na programação do dia seguinte,
   // preservando a entrada original de hoje e evitando duplicatas no mesmo dia.
   const repeatToNextDay = async (cg) => {
-    const tomorrow = shiftDate(date, 1);
+    // Próximo dia útil: numa sexta, vai direto para segunda.
+    const tomorrow = shiftBusinessDays(date, 1);
     const cabineNum = cg.items[0]?.cabine || 1;
     const cor = cg.items[0]?.cor || '';
     setBusyId(`repeat-${cg.cliente}-${cg.items[0]?.cabine}-${cg.items[0]?.ordem_cor}`);
@@ -235,7 +236,7 @@ const ProgramacaoModule = ({ lotes, onPaintLote, onRemoveFromProgramacao, now, u
       const rows = existing || [];
       const alreadyLoteIds = new Set(rows.map(r => r.lote_id));
       const toInsert = cg.items.filter(it => !alreadyLoteIds.has(it.lote_id));
-      if (toInsert.length === 0) { toast({ title: 'Já programado', description: 'Este cliente já está programado para amanhã.' }); return; }
+      if (toInsert.length === 0) { toast({ title: 'Já programado', description: `Este cliente já está programado para ${formatDisplay(tomorrow)}.` }); return; }
       const matchedCor = findMatchingColor(cor, rows.map(r => r.cor));
       const sameColor = matchedCor ? rows.filter(r => colorKey(r.cor) === colorKey(matchedCor)) : [];
       const canonicalCor = matchedCor || cor;
@@ -254,7 +255,7 @@ const ProgramacaoModule = ({ lotes, onPaintLote, onRemoveFromProgramacao, now, u
       }));
       const { error: insertErr } = await supabase.from('programacao').insert(inserts);
       if (insertErr) { toast({ title: 'Erro ao repetir', description: insertErr.message, variant: 'destructive' }); return; }
-      toast({ title: 'Repetido para amanhã!', description: `${cg.cliente} → Cabine ${cabineNum} · ${canonicalCor} (${toInsert.length} lote${toInsert.length > 1 ? 's' : ''})` });
+      toast({ title: `Repetido para ${formatDisplay(tomorrow)}!`, description: `${cg.cliente} → Cabine ${cabineNum} · ${canonicalCor} (${toInsert.length} lote${toInsert.length > 1 ? 's' : ''})` });
     } finally {
       setBusyId(null);
     }
@@ -544,7 +545,7 @@ const ProgramacaoModule = ({ lotes, onPaintLote, onRemoveFromProgramacao, now, u
       {/* Navegação de data */}
       <div className="glass-effect rounded-xl p-3 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
-          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => setDate(shiftDate(date, -1))} className="glass-effect p-2 rounded-lg hover:bg-slate-700/60">
+          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => setDate(shiftBusinessDays(date, -1))} title="Dia útil anterior" className="glass-effect p-2 rounded-lg hover:bg-slate-700/60">
             <ChevronLeft className="w-5 h-5" />
           </motion.button>
           <div className="flex items-center gap-2 px-2">
@@ -558,7 +559,7 @@ const ProgramacaoModule = ({ lotes, onPaintLote, onRemoveFromProgramacao, now, u
             />
             <span className="text-sm text-slate-400 hidden sm:inline capitalize">{formatDisplay(date)}</span>
           </div>
-          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => setDate(shiftDate(date, 1))} className="glass-effect p-2 rounded-lg hover:bg-slate-700/60">
+          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => setDate(shiftBusinessDays(date, 1))} title="Próximo dia útil" className="glass-effect p-2 rounded-lg hover:bg-slate-700/60">
             <ChevronRight className="w-5 h-5" />
           </motion.button>
         </div>
@@ -732,7 +733,7 @@ const ProgramacaoModule = ({ lotes, onPaintLote, onRemoveFromProgramacao, now, u
                                       <CreditCard className="w-3.5 h-3.5" />
                                     </button>
                                     {!groupPainted && (
-                                      <button onClick={() => repeatToNextDay(cg)} disabled={repeatBusy} className="p-1 rounded hover:bg-sky-500/20 text-sky-300 disabled:opacity-50" title="Repetir cliente amanhã">
+                                      <button onClick={() => repeatToNextDay(cg)} disabled={repeatBusy} className="p-1 rounded hover:bg-sky-500/20 text-sky-300 disabled:opacity-50" title="Repetir cliente no próximo dia útil">
                                         {repeatBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Repeat className="w-3.5 h-3.5" />}
                                       </button>
                                     )}

@@ -11,7 +11,7 @@ import { toast } from '@/components/ui/use-toast';
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import LoteCard from '@/components/LoteCard';
 import { cleanupStorage } from '@/utils/cleanupStorage';
-import { todayISO, firstDayOfMonthISO } from '@/utils/dateUtils';
+import { todayISO } from '@/utils/dateUtils';
 import { colorKey, findMatchingColor } from '@/utils/colorNormalization';
 import { identificacaoAparelho } from '@/utils/identificacaoAparelho';
 
@@ -209,19 +209,10 @@ function LotesManager() {
     return () => supabase.removeChannel(channel);
   }, [userRole, activeModule]);
 
-  // Retenção mensal: ao iniciar um novo mês, apaga programações de meses
-  // anteriores para liberar espaço. Seguro — afeta apenas a tabela programacao,
-  // nunca os lotes. Executado uma vez por mês por navegador.
-  useEffect(() => {
-    if (!userRole) return;
-    const currentMonth = todayISO().slice(0, 7);
-    if (localStorage.getItem('programacao_cleanup_month') === currentMonth) return;
-    const firstDay = firstDayOfMonthISO();
-    supabase.from('programacao').delete().lt('data', firstDay).then(({ error }) => {
-      if (!error) localStorage.setItem('programacao_cleanup_month', currentMonth);
-    });
-  }, [userRole]);
-  
+  // A programação dos dias anteriores é mantida como registro: não existe mais
+  // limpeza mensal. (A antiga apagava tudo antes do dia 1 a cada abertura do
+  // app, pois a marca "já limpei este mês" era removida pelo cleanupStorage.)
+
   // Handlers
   const handleLogin = useCallback((role) => {
     if (role === 'financeiro') {
