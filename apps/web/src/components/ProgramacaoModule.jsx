@@ -4,7 +4,6 @@ import {
   ChevronLeft, ChevronRight, Calendar, Trash2, ArrowUp, ArrowDown,
   CheckCircle2, Loader2, MoveRight, AlertCircle, Repeat, ArrowLeftRight, Star, FileDown, CreditCard,
 } from 'lucide-react';
-import { Document, Packer, Paragraph, TextRun, AlignmentType, ShadingType, WidthType, BorderStyle, Table, TableRow, TableCell } from 'docx';
 import { supabase } from '@/lib/customSupabaseClient';
 import { toast } from '@/components/ui/use-toast';
 import { todayISO, shiftBusinessDays, formatDisplay } from '@/utils/dateUtils';
@@ -301,6 +300,16 @@ const ProgramacaoModule = ({ lotes, onPaintLote, onRemoveFromProgramacao, now, u
   // duas colunas. O documento é sempre gerado a partir do estado atual,
   // refletindo qualquer alteração feita na programação.
   const generateWord = useCallback(async () => {
+    // A biblioteca do Word (~300 KB) só é baixada quando alguém exporta,
+    // deixando a abertura da Programação mais leve nos celulares.
+    let docxLib;
+    try {
+      docxLib = await import('docx');
+    } catch (err) {
+      toast({ title: 'Erro ao gerar Word', description: 'Não foi possível carregar o gerador de documentos. Verifique a conexão e tente de novo.', variant: 'destructive' });
+      return;
+    }
+    const { Document, Packer, Paragraph, TextRun, AlignmentType, ShadingType, WidthType, BorderStyle, Table, TableRow, TableCell } = docxLib;
     // Monta a lista plana de grupos de cor (cada um com suas linhas de
     // cliente), preservando a ordem cabine → cor → cliente do quadro.
     const groups = [];

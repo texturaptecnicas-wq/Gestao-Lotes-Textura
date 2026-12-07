@@ -24,11 +24,10 @@ const StatusButton = React.memo(({ Icon, label, status, onClick, isDisabled = fa
   const activeClasses = colorMap[validStatus];
   
   return (
-    <motion.button
-      whileHover={isDisabled ? {} : { scale: 1.05, y: -2 }}
-      whileTap={isDisabled ? {} : { scale: 0.95 }}
+    <button
+      type="button"
       onClick={isDisabled || isLoading ? undefined : onClick}
-      className={`p-2 rounded-lg flex flex-col items-center justify-center gap-1.5 transition-all w-full text-center relative overflow-hidden ring-2 ${activeClasses.bg} ${activeClasses.ring} ${isDisabled ? 'cursor-not-allowed opacity-70' : 'hover:scale-105 hover:-translate-y-0.5'}`}
+      className={`p-2 rounded-lg flex flex-col items-center justify-center gap-1.5 transition-transform w-full text-center relative overflow-hidden ring-2 ${activeClasses.bg} ${activeClasses.ring} ${isDisabled ? 'cursor-not-allowed opacity-70' : 'md:hover:scale-105 active:scale-95'}`}
     >
       {isDisabled && <Lock className="absolute top-1 right-1 w-2.5 h-2.5 text-slate-400" />}
       {isLoading ? (
@@ -37,7 +36,7 @@ const StatusButton = React.memo(({ Icon, label, status, onClick, isDisabled = fa
         <Icon className={`w-4 h-4 transition-colors ${activeClasses.text}`} />
       )}
       <span className={`text-[10px] font-bold transition-colors ${activeClasses.text}`}>{label}</span>
-    </motion.button>
+    </button>
   );
 });
 StatusButton.displayName = 'StatusButton';
@@ -51,10 +50,10 @@ const SimpleStatusButton = React.memo(({ Icon, label, isActive, onClick, colorCl
     const stateClasses = isActive ? `${activeClasses.bg} ${activeClasses.ring}` : 'bg-slate-700/50 ring-transparent';
 
     return (
-        <motion.button whileHover={{scale: 1.05, y: -2}} whileTap={{scale: 0.95}} onClick={onClick} className={`p-2 rounded-lg flex flex-col items-center justify-center gap-1.5 transition-all w-full text-center relative overflow-hidden ring-2 ${stateClasses} hover:scale-105 hover:-translate-y-0.5`}>
+        <button type="button" onClick={onClick} className={`p-2 rounded-lg flex flex-col items-center justify-center gap-1.5 transition-transform w-full text-center relative overflow-hidden ring-2 ${stateClasses} md:hover:scale-105 active:scale-95`}>
             <Icon className={`w-4 h-4 transition-colors ${isActive ? activeClasses.text : 'text-slate-400'}`}/>
             <span className={`text-[10px] font-bold transition-colors ${isActive ? activeClasses.text : 'text-slate-400'}`}>{label}</span>
-        </motion.button>
+        </button>
     );
 });
 SimpleStatusButton.displayName = 'SimpleStatusButton';
@@ -198,13 +197,8 @@ const LoteCard = ({ lote, now = Date.now(), userRole, onUpdateStatus, onMarcarEn
 
   return (
     <>
-      <motion.div
-        layout
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.9 }}
-        whileHover={{ y: -5, boxShadow: '0 10px 30px -5px rgba(0, 0, 0, 0.3)' }}
-        className={`glass-effect rounded-2xl overflow-hidden group flex flex-col h-auto min-h-[100px] relative ${pickupPending ? 'outline outline-2 outline-amber-400' : ''} ${lote.promessa ? 'ring-2 ring-yellow-400 shadow-yellow-400/30 shadow-lg' : ''} ${hasAlerts ? 'ring-2 ring-red-500 shadow-red-500/30 shadow-lg' : ''}`}
+      <div
+        className={`glass-effect lote-card rounded-2xl overflow-hidden group flex flex-col h-auto min-h-[100px] relative ${pickupPending ? 'outline outline-2 outline-amber-400' : ''} ${lote.promessa ? 'ring-2 ring-yellow-400 shadow-yellow-400/30 shadow-lg' : ''} ${hasAlerts ? 'ring-2 ring-red-500 shadow-red-500/30 shadow-lg' : ''}`}
       >
         {lote.promessa && !hasAlerts && <div className="absolute top-2 right-2 bg-yellow-400 text-yellow-900 rounded-full p-1.5 z-10 shadow-lg"><Star className="w-4 h-4" fill="currentColor" /></div>}
         
@@ -261,10 +255,10 @@ const LoteCard = ({ lote, now = Date.now(), userRole, onUpdateStatus, onMarcarEn
               <div className="flex flex-col gap-2 w-[48px] flex-shrink-0 z-0">
                 <SimpleStatusButton Icon={CalendarCheck} label="Progr." isActive={lote.programado} onClick={handleScheduleClick} colorClass="programado" />
                 <SimpleStatusButton Icon={CheckCircle} label="Pintado" isActive={lote.pintado} onClick={() => onUpdateStatus(lote.id, { pintado: !lote.pintado })} colorClass="pintado" />
-                <motion.button whileHover={{scale: 1.05, y: -2}} whileTap={{scale: 0.95}} onClick={() => onUpdateStatus(lote.id, { promessa: !lote.promessa })} className={`p-2 rounded-lg flex flex-col items-center justify-center gap-1.5 w-full ring-2 ${lote.promessa ? 'bg-yellow-400 ring-yellow-400' : 'bg-slate-700/50 ring-transparent'}`}>
+                <button type="button" onClick={() => onUpdateStatus(lote.id, { promessa: !lote.promessa })} className={`p-2 rounded-lg flex flex-col items-center justify-center gap-1.5 w-full ring-2 transition-transform md:hover:scale-105 active:scale-95 ${lote.promessa ? 'bg-yellow-400 ring-yellow-400' : 'bg-slate-700/50 ring-transparent'}`}>
                     <Star className={`w-4 h-4 transition-colors ${lote.promessa ? 'text-yellow-900' : 'text-slate-400'}`}/>
                     <span className={`text-[10px] font-bold transition-colors ${lote.promessa ? 'text-yellow-900' : 'text-slate-400'}`}>Promessa</span>
-                </motion.button>
+                </button>
               </div>
           </div>
           
@@ -287,35 +281,33 @@ const LoteCard = ({ lote, now = Date.now(), userRole, onUpdateStatus, onMarcarEn
         </div>
         <div className="border-t border-slate-700/60 p-2 z-0">
           <div className="flex gap-2">
-             <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => setShowQR(true)} className="p-2.5 glass-effect hover:bg-slate-700/60 rounded-xl" aria-label="Gerar QR Code"><QrCode className="w-4 h-4 text-sky-300" /></motion.button>
-            <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => onEdit(lote)} className="p-2.5 glass-effect hover:bg-slate-700/60 rounded-xl" aria-label="Editar Lote"><Edit className="w-4 h-4 text-sky-300" /></motion.button>
-            
+             <button type="button" onClick={() => setShowQR(true)} className="p-2.5 glass-effect hover:bg-slate-700/60 rounded-xl transition-transform active:scale-95" aria-label="Gerar QR Code"><QrCode className="w-4 h-4 text-sky-300" /></button>
+            <button type="button" onClick={() => onEdit(lote)} className="p-2.5 glass-effect hover:bg-slate-700/60 rounded-xl transition-transform active:scale-95" aria-label="Editar Lote"><Edit className="w-4 h-4 text-sky-300" /></button>
+
             {lote.pintado && (
-              <motion.button 
-                whileHover={{ scale: 1.05 }} 
-                whileTap={{ scale: 0.95 }} 
+              <button
+                type="button"
                 onClick={handleWhatsAppClick}
                 onContextMenu={(e) => { e.preventDefault(); setShowWhatsAppModal(true); }}
-                className="p-2.5 glass-effect hover:bg-green-500/20 rounded-xl group/whats" 
+                className="p-2.5 glass-effect hover:bg-green-500/20 rounded-xl group/whats transition-transform active:scale-95"
                 aria-label="Enviar WhatsApp"
                 title="Clique direito para editar mensagem"
               >
-                <MessageCircle className="w-4 h-4 text-green-400 group-hover/whats:scale-110 transition-transform" />
-              </motion.button>
+                <MessageCircle className="w-4 h-4 text-green-400 md:group-hover/whats:scale-110 transition-transform" />
+              </button>
             )}
-            
-            <motion.button 
-              whileHover={{ scale: isReadyForDelivery ? 1.02 : 1 }} 
-              whileTap={{ scale: isReadyForDelivery ? 0.98 : 1 }} 
-              onClick={() => onMarcarEntregue(lote.id)} 
-              className={`flex-1 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${isReadyForDelivery ? 'bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 shadow-lg shadow-green-500/30' : 'bg-slate-600/50 text-slate-400 cursor-not-allowed'}`}
+
+            <button
+              type="button"
+              onClick={() => onMarcarEntregue(lote.id)}
+              className={`flex-1 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-transform ${isReadyForDelivery ? 'bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 shadow-lg shadow-green-500/30 active:scale-[0.98]' : 'bg-slate-600/50 text-slate-400 cursor-not-allowed'}`}
             >
               <Truck className="w-4 h-4" />Entregar
-            </motion.button>
-            <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => { if (window.confirm('Tem certeza?')) { onDelete(lote.id); } }} className={`p-2.5 glass-effect rounded-xl text-slate-400 ${isAdmin ? 'hover:bg-red-500/20 hover:text-red-400' : 'opacity-50 cursor-not-allowed'}`} aria-label="Excluir Lote" disabled={!isAdmin}><Trash2 className="w-4 h-4" /></motion.button>
+            </button>
+            <button type="button" onClick={() => { if (window.confirm('Tem certeza?')) { onDelete(lote.id); } }} className={`p-2.5 glass-effect rounded-xl text-slate-400 transition-transform ${isAdmin ? 'hover:bg-red-500/20 hover:text-red-400 active:scale-95' : 'opacity-50 cursor-not-allowed'}`} aria-label="Excluir Lote" disabled={!isAdmin}><Trash2 className="w-4 h-4" /></button>
           </div>
         </div>
-      </motion.div>
+      </div>
       {/* Modais do card vão para o <body>: dentro de containers com transform
           ou rolagem (ex.: modal de cards da programação) um "fixed" ficaria
           preso e cortado, impedindo usar as funções do card. */}

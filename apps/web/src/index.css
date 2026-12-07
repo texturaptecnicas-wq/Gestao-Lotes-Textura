@@ -136,8 +136,15 @@ body {
 }
 
 @layer utilities {
+  /* Sem backdrop-blur: com dezenas de cards na tela o desfoque travava celulares fracos. */
   .glass-effect {
-    @apply bg-slate-800/40 backdrop-blur-xl border border-slate-700/60;
+    @apply bg-slate-800/70 border border-slate-700/60;
+  }
+
+  /* Cards da lista: o navegador pula o desenho dos que estão fora da tela. */
+  .lote-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
   }
   
   .gradient-text {
@@ -170,7 +177,7 @@ body {
 
   /* Alert Utilities */
   .alert-container {
-    @apply bg-gradient-to-r from-red-500/10 to-orange-500/10 border-2 border-red-500/40 rounded-lg p-3 shadow-xl backdrop-blur-md relative overflow-hidden;
+    @apply bg-gradient-to-r from-red-500/10 to-orange-500/10 border-2 border-red-500/40 rounded-lg p-3 shadow-xl relative overflow-hidden;
     animation: slideInDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
@@ -230,5 +237,12 @@ body {
     .mobile-card-padding {
       @apply p-4;
     }
+  }
+}
+/* Celulares: desfoque de fundo (backdrop-filter) desligado em todo o app; era a principal causa de travamento em aparelhos fracos. */
+@media (max-width: 767px), (hover: none) {
+  *, *::before, *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }

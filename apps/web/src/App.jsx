@@ -8,7 +8,6 @@ import { supabase } from '@/lib/customSupabaseClient';
 import { createFinancialRecord } from '@/services/financeService';
 import { Toaster } from '@/components/ui/toaster';
 import { toast } from '@/components/ui/use-toast';
-import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import LoteCard from '@/components/LoteCard';
 import { cleanupStorage } from '@/utils/cleanupStorage';
 import { todayISO } from '@/utils/dateUtils';
@@ -48,6 +47,10 @@ function LotesManager() {
   const [showOnlyPickupPending, setShowOnlyPickupPending] = useState(false);
   const [now, setNow] = useState(Date.now());
   const statusLocks = useRef(new Set());
+  // Os handlers leem a lista por esta ref para não mudarem a cada atualização
+  // de lotes; assim o React.memo do LoteCard evita redesenhar todos os cards.
+  const lotesRef = useRef(lotes);
+  lotesRef.current = lotes;
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(timer);
@@ -341,7 +344,7 @@ function LotesManager() {
   }, [editingLote, fetchLotes]);
 
   const handleUpdateLoteStatus = useCallback(async (id, updates) => {
-    const loteOriginal = lotes.find(l => l.id === id);
+    const loteOriginal = lotesRef.current.find(l => l.id === id);
     if (!loteOriginal || statusLocks.current.has(id)) return false;
     let finalUpdates = buildStatusUpdates(loteOriginal, updates);
     if (finalUpdates.programado === true && !finalUpdates.cabine) { setLoteToProgram(id); setIsCabineModalOpen(true); return false; }
@@ -364,7 +367,7 @@ function LotesManager() {
       toast({ title: 'Gravação não confirmada', description: 'Verifique sua conexão e atualize a lista antes de tentar novamente.', variant: 'destructive' });
       return false;
     } finally { statusLocks.current.delete(id); }
-  }, [lotes, fetchLotes]);
+  }, [fetchLotes]);
 
   const handleSetCabine = async (loteId, cabine) => {
     const saved = await handleUpdateLoteStatus(loteId, { programado: true, cabine });
@@ -454,7 +457,7 @@ function LotesManager() {
   }, []);
 
   const handlePaintFromProgramacao = useCallback(async (loteId) => {
-    const loteOriginal = lotes.find(l => l.id === loteId);
+    const loteOriginal = lotesRef.current.find(l => l.id === loteId);
     if (!loteOriginal) { toast({ title: 'Lote não encontrado', variant: 'destructive' }); return false; }
     const nowIso = new Date().toISOString();
     const updates = { pintado: true, programado: false, data_pintura: nowIso, updated_at: nowIso };
@@ -469,10 +472,10 @@ function LotesManager() {
     // do dia e o cliente é destacado em verde no quadro de programação.
     toast({ title: 'Lote pintado!', description: `${loteOriginal.cliente} movido para Pintados.` });
     return true;
-  }, [lotes, fetchLotes]);
+  }, [fetchLotes]);
 
   const handleRemoveFromProgramacao = useCallback(async (loteId) => {
-    const loteOriginal = lotes.find(l => l.id === loteId);
+    const loteOriginal = lotesRef.current.find(l => l.id === loteId);
     if (!loteOriginal) { toast({ title: 'Lote não encontrado', variant: 'destructive' }); return false; }
     const nowIso = new Date().toISOString();
     const updates = { programado: false, cabine: null, ordem_pintura: null, updated_at: nowIso };
@@ -486,17 +489,17 @@ function LotesManager() {
     await supabase.from('programacao').delete().eq('lote_id', loteId).eq('ativo', true);
     toast({ title: 'Removido da programação', description: `${loteOriginal.cliente} voltou para Recebidos.` });
     return true;
-  }, [lotes, fetchLotes]);
+  }, [fetchLotes]);
 
   const handleMarcarPintadoPorQR = useCallback(async (id) => {
-    const loteOriginal = lotes.find(l => l.id === id);
+    const loteOriginal = lotesRef.current.find(l => l.id === id);
     if (!loteOriginal) return;
     if (loteOriginal.pintado) { toast({ title: "ℹ️ Status inalterado", description: "Este lote já estava pintado." }); return; }
     return handleUpdateLoteStatus(id, { pintado: true, programado: false });
-  }, [lotes, handleUpdateLoteStatus]);
+  }, [handleUpdateLoteStatus]);
 
   const handleMarcarEntregue = useCallback(async (id) => {
-    const loteToMove = lotes.find(l => l.id === id);
+    const loteToMove = lotesRef.current.find(l => l.id === id);
     if (!loteToMove) return;
     if (!(loteToMove.pago === 'ok' && loteToMove.medida === 'ok' && loteToMove.pintado)) { toast({ title: "⚠️ Ação bloqueada", description: "Status 'Pago', 'Medida' e 'Pintado' devem estar OK.", variant: "destructive" }); return; }
     const loteEntregue = { ...loteToMove, data_entrega: new Date().toISOString() };
@@ -508,16 +511,16 @@ function LotesManager() {
     else { toast({ title: 'Lote entregue!', description: `Lote de ${loteToMove.cliente} movido para o histórico com o mesmo ID.` }); }
     await fetchLotes();
     return !deleteError && !!removed;
-  }, [lotes, fetchLotes]);
+  }, [fetchLotes]);
 
   const handleDeleteLote = useCallback(async (id) => {
     if (userRole !== 'administrador' && userRole !== 'comercial') { toast({ title: "🚫 Acesso Negado", description: "Você não tem permissão para excluir.", variant: "destructive" }); return; }
-    const loteToDelete = lotes.find(l => l.id === id);
+    const loteToDelete = lotesRef.current.find(l => l.id === id);
     if (loteToDelete?.foto) { await supabase.storage.from('fotos-lotes').remove([loteToDelete.foto]); }
     const { error } = await supabase.from('lotes').delete().eq('id', id);
     if (error) { toast({ title: "❌ Erro ao remover", description: error.message, variant: "destructive" }); } 
     else { toast({ title: "🗑️ Lote removido", description: "Lote excluído com sucesso." }); }
-  }, [userRole, lotes]);
+  }, [userRole]);
 
   const handleDeleteHistoricoLote = useCallback(async (id) => {
     if (userRole !== 'administrador' && userRole !== 'comercial') { toast({ title: "🚫 Acesso Negado", description: "Permissão para excluir do histórico negada.", variant: "destructive" }); return; }
@@ -540,31 +543,6 @@ function LotesManager() {
   }, []);
   
   const handleStatusFilterChange = useCallback((filterName, value) => { setStatusFilters(prev => ({...prev, [filterName]: value})); window.scrollTo(0, 0); }, []);
-
-  const handleDragEnd = async (result) => {
-    const { destination, source } = result;
-    if (!destination) return;
-    if (destination.droppableId === source.droppableId && destination.index === source.index) return;
-    if (searchTerm || Object.values(statusFilters).some(value => value !== 'any')) {
-      toast({ title: 'Limpe os filtros para reordenar', description: 'A ordem deve considerar todos os lotes da cabine.', variant: 'destructive' });
-      return;
-    }
-    const cabine = parseInt(source.droppableId.split('-')[1]);
-    const lotesNaCabine = [...filteredLotes.programado].filter(l => l.cabine === cabine).sort((a, b) => (a.ordem_pintura ?? 999) - (b.ordem_pintura ?? 999));
-    const [reorderedItem] = lotesNaCabine.splice(source.index, 1);
-    lotesNaCabine.splice(destination.index, 0, reorderedItem);
-    // No upsert: reordering must never create or replace a lot.
-    for (const [index, lote] of lotesNaCabine.entries()) {
-      const { data, error } = await supabase.from('lotes').update({ ordem_pintura: index, updated_at: new Date().toISOString() }).eq('id', lote.id).eq('updated_at', lote.updated_at).select('id').maybeSingle();
-      if (error || !data) {
-        toast({ title: 'Ordenação interrompida', description: 'Houve uma falha ou edição simultânea. Parte da ordem pode ter sido salva; confira a lista atualizada antes de tentar novamente.', variant: 'destructive' });
-        await fetchLotes();
-        return;
-      }
-    }
-    toast({ title: 'Ordem salva!', description: 'Gravações confirmadas para todos os lotes.' });
-    await fetchLotes();
-  };
 
   const filteredLotes = useMemo(() => {
     const applyFilters = (lote) => {
@@ -632,7 +610,7 @@ function LotesManager() {
   const currentLotes = filteredLotes[filterStatus] || [];
 
   return (
-    <DragDropContext onDragEnd={handleDragEnd}>
+    <>
       <Helmet>
         <title>Sistema de Gestão - Textura Técnicas</title>
         <meta name="description" content="Sistema integrado para gestão de lotes e qualidade." />
@@ -743,32 +721,22 @@ function LotesManager() {
                     ) : currentLotes.length === 0 ? (
                       <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="glass-effect p-12 rounded-2xl text-center"><Package className="w-16 h-16 mx-auto mb-4 text-slate-500" /><h3 className="text-2xl font-bold mb-2">Nenhum lote encontrado</h3><p className="text-slate-400 mb-6">Tente ajustar os filtros ou adicione um novo lote.</p><motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={handleOpenAddModal} className="bg-gradient-to-r from-sky-500 to-indigo-500 px-8 py-3 rounded-xl font-semibold inline-flex items-center gap-2 shadow-lg shadow-sky-500/30"><Plus className="w-5 h-5" />Adicionar Lote</motion.button></motion.div>
                     ) : (
-                      <Droppable droppableId={`cabine-${cabineFilter}`} isDropDisabled={true}>
-                        {(provided) => (
-                          <div ref={provided.innerRef} {...provided.droppableProps} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
-                              {[...currentLotes].sort((a,b) => (a.ordem_pintura ?? 999) - (b.ordem_pintura ?? 999)).map((lote, index) => (
-                                <Draggable key={lote.id} draggableId={lote.id.toString()} index={index} isDragDisabled={true}>
-                                  {(provided) => (
-                                    <div ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}>
-                                      <LoteCard 
-                                        lote={lote}
-                                        now={now}
-                                        userRole={userRole} 
-                                        onUpdateStatus={handleUpdateLoteStatus} 
-                                        onMarcarEntregue={handleMarcarEntregue} 
-                                        onDelete={handleDeleteLote} 
-                                        onEdit={handleOpenEditModal} 
-                                        onProgramar={handleOpenProgramar} 
-                                        onOpenFinanceIntegration={handleOpenFinanceIntegration}
-                                      />
-                                    </div>
-                                  )}
-                                </Draggable>
-                              ))}
-                            {provided.placeholder}
-                          </div>
-                        )}
-                      </Droppable>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 items-start">
+                        {[...currentLotes].sort((a,b) => (a.ordem_pintura ?? 999) - (b.ordem_pintura ?? 999)).map((lote) => (
+                          <LoteCard
+                            key={lote.id}
+                            lote={lote}
+                            now={now}
+                            userRole={userRole}
+                            onUpdateStatus={handleUpdateLoteStatus}
+                            onMarcarEntregue={handleMarcarEntregue}
+                            onDelete={handleDeleteLote}
+                            onEdit={handleOpenEditModal}
+                            onProgramar={handleOpenProgramar}
+                            onOpenFinanceIntegration={handleOpenFinanceIntegration}
+                          />
+                        ))}
+                      </div>
                     )}
                   </motion.div>
                 </AnimatePresence>
@@ -794,7 +762,7 @@ function LotesManager() {
         </Suspense>
         
       </div>
-    </DragDropContext>
+    </>
   );
 }
 
